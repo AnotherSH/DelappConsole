@@ -14,20 +14,23 @@ static void NormalDel(string[] args)
     List<FileNDir> pathes = ObjPool.RentFDList();
     for (int i=0;i<fds.Count;i++)
     {
-        fds[i].Delete(pathes);
+        if (fds[i].Delete(pathes))
+        {
+            fds.RemoveAt(i--);
+        }
     }
 
-    if (fds.Count > 0)
+    if (pathes.Count > 0)
     {
         InternelDriveInfo.RefreshDriveCache();
-        FileUnlocker.UnlockModuleAndMemory(fds.Select(pt => pt.FullPath).ToDictionary(s => s, s => 0));
-        DeleteLockedFile(fds);
-        if (fds.Count > 0)
+        FileUnlocker.UnlockModuleAndMemory(pathes.Select(pt => pt.FullPath).ToDictionary(s => s, s => 0));
+        DeleteLockedFile(pathes,fds);
+        if (pathes.Count > 0)
         {
-            FileUnlocker.UnlockHandle(fds.Select(pt => pt.FullPath).ToDictionary(s => s, s => 0));
-            DeleteLockedFile(fds);
+            FileUnlocker.UnlockHandle(pathes.Select(pt => pt.FullPath).ToDictionary(s => s, s => 0));
+            DeleteLockedFile(pathes,fds);
         }
-        void DeleteLockedFile(List<FileNDir> pl)
+        void DeleteLockedFile(List<FileNDir> pl,List<FileNDir> fds)
         {
             FileNDir fd1;
             for (int i = 0; i < pl.Count; i++)
@@ -36,11 +39,18 @@ static void NormalDel(string[] args)
                 if (fd1.Delete(null))
                 {
                     pl.RemoveAt(i--);
+                    for(int j = 0; j < fds.Count; j++)
+                    {
+                        if (fds[j].Equals(fd1)){
+                            fds.RemoveAt(j);
+                            break;
+                        }
+                    }
                 }
             }
         }
     }
-    ObjPool.ReturnFDList(fds);
+    ObjPool.ReturnFDList(pathes);
     Console.WriteLine("删除操作完成！");
 }
 
@@ -78,5 +88,6 @@ static string CheckPath(string path)
         }
         return result.First<string>();
     }
+    Console.WriteLine($"正在删除{path}...");
     return path;
 }
